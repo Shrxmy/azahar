@@ -58,7 +58,7 @@ void RightEyeDisabler::AfterCmdList(bool drew, u32 vp_height, PAddr paddr) {
 }
 
 bool RightEyeDisabler::ShouldAllowDisplayTransfer(PAddr src_address, size_t size,
-                                                  u32 output_rows, bool to_right_eye) {
+                                                  u32 output_rows, bool to_right_eye, bool to_lcd) {
     if (!enabled || !enable_for_frame)
         return true;
 
@@ -71,7 +71,10 @@ bool RightEyeDisabler::ShouldAllowDisplayTransfer(PAddr src_address, size_t size
     }
 
     if (size >= 400 && !top_screen_blocked) {
-        if (top_screen_drawn && src_address == top_screen_buf) {
+        // Only a transfer into an LCD framebuffer marks the top screen transferred; an off-screen
+        // render-to-texture transfer (like Pokemon X/Y's 3D starter preview) isn't the left eye,
+        // and treating it as one would drop the real top-screen UI list that follows.
+        if (to_lcd && top_screen_drawn && src_address == top_screen_buf) {
             // A second transfer of the picture with no list since the first gives the right eye the
             // left eye's picture; a list after it may draw the bottom screen into the same buffer
             // with the top screen's viewport, which is no right eye.

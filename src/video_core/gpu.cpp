@@ -776,25 +776,34 @@ void GPU::MemoryTransfer() {
         return;
     }
     // A 2D title names its left buffers in the right registers too.
-    const auto into_right_eye = [&] {
-        const Pica::FramebufferConfig& top = impl->pica.regs.framebuffer_config[0];
-        const PAddr out = config.GetPhysicalOutputAddress();
-        const u32 out_bytes = config.OutputBytes();
-        const u32 eye_bytes = top.stride * 400u;
-        for (const PAddr a : {static_cast<PAddr>(top.address_right1),
-                              static_cast<PAddr>(top.address_right2)}) {
-            if (a != 0 && a != top.address_left1 && a != top.address_left2 &&
-                out < a + eye_bytes && a < out + out_bytes) {
-                return true;
+    const PAddr out = config.GetPhysicalOutputAddress();
+    const u32 out_bytes = config.OutputBytes();
+    const auto into_screen = [&](u32 screen, bool right_only) {
+        const Pica::FramebufferConfig& fb = impl->pica.regs.framebuffer_config[screen];
+        const u32 rows = screen == 0 ? 400u : 320u;
+        const u32 fb_bytes = fb.stride * rows;
+        const auto hits = [&](PAddr a) {
+            return a != 0 && out < a + fb_bytes && a < out + out_bytes;
+        };
+        if (right_only) {
+            for (const PAddr a :
+                 {static_cast<PAddr>(fb.address_right1), static_cast<PAddr>(fb.address_right2)}) {
+                if (a != fb.address_left1 && a != fb.address_left2 && hits(a)) {
+                    return true;
+                }
             }
+            return false;
         }
-        return false;
+        return hits(fb.address_left1) || hits(fb.address_left2) ||
+               (screen == 0 && (hits(fb.address_right1) || hits(fb.address_right2)));
     };
+    const bool to_right_eye = into_screen(0, true);
+    const bool to_lcd = to_right_eye || into_screen(0, false) || into_screen(1, false);
     const bool allow_display_transfer =
         config.is_texture_copy ||
         right_eye_disabler->ShouldAllowDisplayTransfer(config.GetPhysicalInputAddress(),
                                                        config.input_height, config.output_height,
-                                                       into_right_eye());
+                                                       to_right_eye, to_lcd);
     // (The output's pages move to CDRAM once the transfer is known to run:
     // RenderThread::AccelerateDisplayTransfer.)
     if (!config.is_texture_copy && allow_display_transfer) {

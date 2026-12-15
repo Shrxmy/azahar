@@ -25,7 +25,7 @@ public:
     void AfterCmdList(bool drew, u32 vp_height, PAddr paddr);
     /// `size` the transfer's input rows, `output_rows` its output's.
     bool ShouldAllowDisplayTransfer(PAddr src_address, size_t size, u32 output_rows,
-                                    bool to_right_eye);
+                                    bool to_right_eye, bool to_lcd);
 
     void ReportEndFrame();
 
